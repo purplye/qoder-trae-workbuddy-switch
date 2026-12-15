@@ -156,7 +156,7 @@ pub fn current_user_uid_for(region: Region) -> Option<String> {
         .map(|s| s.to_string())
 }
 
-fn table_exists(conn: &Connection, name: &str) -> bool {
+pub(crate) fn table_exists(conn: &Connection, name: &str) -> bool {
     conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
         [name],
@@ -166,7 +166,7 @@ fn table_exists(conn: &Connection, name: &str) -> bool {
         == 1
 }
 
-fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
+pub(crate) fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
     let Ok(mut stmt) = conn.prepare(&format!("PRAGMA table_info({table})")) else {
         return false;
     };
@@ -191,7 +191,7 @@ fn session_display_title(title: Option<String>, custom_title: Option<String>) ->
 }
 
 /// Claw 是账号绑定的 IM 渠道工作区，复制会话行不够，目标账号也用不了。
-fn is_claw_workspace(cwd: &str) -> bool {
+pub(crate) fn is_claw_workspace(cwd: &str) -> bool {
     cwd.trim()
         .trim_end_matches(['/', '\\'])
         .rsplit(['/', '\\'])
@@ -1862,7 +1862,10 @@ fn push_jsonl_session(
 /// `let _ = std::fs::copy(..)` 吞掉错误、然后**无条件**返回备份路径，
 /// 于是报告里 `backup` 字段永远有值，用户以为有回滚点，真出事才发现备份目录是空的。
 /// （纪律：**失败不得谎报成功**。）
-fn backup_workbuddy_db(region: Region, backup_root: &Path) -> Result<Option<PathBuf>, String> {
+pub(crate) fn backup_workbuddy_db(
+    region: Region,
+    backup_root: &Path,
+) -> Result<Option<PathBuf>, String> {
     backup_db_to(workbuddy_db_path_for(region), backup_root)
 }
 
@@ -2774,7 +2777,7 @@ pub(crate) fn read_session_row(
         return Ok(None);
     }
     let mut stmt = conn
-        .prepare("SELECT * FROM sessions WHERE id = ?1 AND user_id = ?2")
+        .prepare("SELECT * FROM sessions WHERE id = ?1 AND (user_id = ?2 OR user_id = '' OR user_id IS NULL)")
         .map_err(|e| e.to_string())?;
     let cols: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
     let mut rows = stmt

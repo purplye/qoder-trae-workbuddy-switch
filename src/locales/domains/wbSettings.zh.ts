@@ -156,6 +156,8 @@ export const zh = {
   "wbSettings.switch.saved": "账号切换设置已保存",
   "wbSettings.switch.copySessionsLabel": "切换账号时默认复制会话",
   "wbSettings.switch.copySessionsDesc": "打开后，切换账号时会默认勾选「复制会话」并全选当前账号的会话；仍可在弹窗里逐条取消。",
+  "wbSettings.switch.shareSessionsLabel": "切换账号时默认清空会话归属",
+  "wbSettings.switch.shareSessionsDesc": "打开后，切换账号时会默认开启「清空会话归属」，所有账号共享同一份会话与项目；仍可在弹窗里取消。",
   "wbSettings.switch.pinCurrentLabel": "把当前账号置顶",
   "wbSettings.switch.pinCurrentDesc": "账号列表里把当前登录账号排到第一位；其余账号仍按积分优先级排序，「建议优先」标记不受影响。",
 

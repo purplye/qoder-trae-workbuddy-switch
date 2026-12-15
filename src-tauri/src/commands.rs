@@ -1553,6 +1553,7 @@ pub async fn switch_account(
     region: Option<String>,
     restart: Option<bool>,
     copy_session_ids: Option<Vec<String>>,
+    share_sessions: Option<bool>,
     source_region: Option<String>,
     sync_selections: Option<Value>,
 ) -> Result<Value, String> {
@@ -1567,6 +1568,7 @@ pub async fn switch_account(
     };
     let restart = restart.unwrap_or(true);
     let copy_ids = copy_session_ids.unwrap_or_default();
+    let share_sessions = share_sessions.unwrap_or(false);
     let sync_selections = buddy_switch_core::modules::linked_workbuddy::parse_sync_selections(
         sync_selections.as_ref(),
     )?;
@@ -1588,7 +1590,7 @@ pub async fn switch_account(
         let _ = app.emit("switch-progress", json!({ "message": message }));
     });
     let result = tauri::async_runtime::spawn_blocking(move || {
-        switch::switch_account_cross_with_sync(
+        switch::switch_account_cross_with_sync_and_share(
             region,
             source_region,
             Some(&progress),
@@ -1596,6 +1598,7 @@ pub async fn switch_account(
             restart,
             &copy_ids,
             &sync_selections,
+            share_sessions,
         )
     })
     .await;

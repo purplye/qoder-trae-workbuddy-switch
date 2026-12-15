@@ -95,6 +95,8 @@ interface Props {
    * 再读一次会出现两个页面各自缓存的配置互相打架。
    */
   copySessionsByDefault?: boolean;
+  /** 「切号后清空会话归属」（设置页 → 账号切换）。 */
+  shareSessionsByDefault?: boolean;
 }
 
 /**
@@ -119,12 +121,15 @@ export function SwitchAccountDialog({
   onDone,
   region,
   copySessionsByDefault = false,
+  shareSessionsByDefault = false,
 }: Props) {
   const t = useT();
   const [step, setStep] = useState<WizardStep>(1);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [copySessions, setCopySessions] = useState(false);
+  /** 本次是否把会话归属清空（路径 C：所有账号共享同一份）。 */
+  const [shareSessions, setShareSessions] = useState(false);
   const [linkedSelections, setLinkedSelections] = useState<LinkedSwitchSelection[]>([]);
   /** 把来源账号的长期记忆合并进目标账号（带去重）。 */
   const [migrateMemory, setMigrateMemory] = useState(false);
@@ -237,6 +242,7 @@ export function SwitchAccountDialog({
       defaultsRef.current.applied = true;
       defaultsRef.current.selectAll = copySessionsByDefault;
       setCopySessions(copySessionsByDefault);
+      setShareSessions(shareSessionsByDefault);
     }
     // 换了来源版本后，已勾选的 id 属于**另一个版本**的数据，必须清空
     // （否则会拿 A 版的会话 id 去 B 版复制）。
@@ -451,6 +457,7 @@ export function SwitchAccountDialog({
         // 少传一个字段就少一处与后端默认值漂移的机会。
         sourceRegion: sourceRegion === region ? undefined : sourceRegion,
         copySessionIds: copySessions ? [...selected] : undefined,
+        shareSessions: shareSessions ? true : undefined,
         syncSelections: linkedSelections.length ? linkedSelections : undefined,
       });
       const nickname =
@@ -464,6 +471,11 @@ export function SwitchAccountDialog({
           if (item.sync?.message) warnings.push(item.sync.message);
         }
       }
+      if (res.sessionShare?.shared) {
+        parts.push(t("wbAccounts.dialog.sharedSessions", { n: res.sessionShare.shared }));
+      }
+      if (res.sessionShare?.error) warnings.push(res.sessionShare.error);
+      for (const issue of res.sessionShare?.errors ?? []) warnings.push(issue.error);
       if (res.sessionSync?.synced.length) {
         parts.push(t("sessions.switchLinks.synced", { n: res.sessionSync.synced.length }));
       }
@@ -643,6 +655,13 @@ export function SwitchAccountDialog({
                       onToggle={() => setCopySessions((v) => !v)}
                     />
                     <MigrateOption
+                      active={shareSessions}
+                      dataAct="wiz-opt|share-sessions"
+                      title={t("wbAccounts.dialog.shareSessions")}
+                      desc={t("wbAccounts.dialog.shareSessionsDesc")}
+                      onToggle={() => setShareSessions((v) => !v)}
+                    />
+                    <MigrateOption
                       active={migrateMemory}
                       dataAct="wiz-opt|memory"
                       title={t("wbAccounts.dialog.migrateMemory")}
@@ -750,6 +769,9 @@ export function SwitchAccountDialog({
                   connectors: migrateConnectors,
                 }}
               />
+              {shareSessions ? (
+                <p className="text-sm text-muted-foreground">{t("wbAccounts.dialog.shareSessionsSummary")}</p>
+              ) : null}
               {linkedSelections.length > 0 ? (
                 <p className="text-sm text-muted-foreground">{t("sessions.switchLinks.selected", { n: linkedSelections.length })}</p>
               ) : null}

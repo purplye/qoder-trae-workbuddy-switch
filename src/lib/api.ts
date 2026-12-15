@@ -1406,6 +1406,7 @@ export function switchAccount(args: {
   region?: Region;
   restart?: boolean;
   copySessionIds?: string[];
+  shareSessions?: boolean;
   syncSelections?: import("@/lib/switch-session-links").LinkedSwitchSelection[];
   /** 会话复制的**来源**版本；缺省与 `region` 相同（同版本内切换）。 */
   sourceRegion?: Region;

@@ -903,6 +903,7 @@ pub fn save_auto_rotate_config(cfg: &Value) -> std::io::Result<()> {
 pub fn default_switch_config() -> Value {
     json!({
         "copy_sessions_by_default": false,
+        "share_sessions_by_default": false,
         "pin_current_account": true,
     })
 }
@@ -913,7 +914,11 @@ pub fn default_switch_config() -> Value {
 /// 行为必须等于「刚装上」，否则新设置项会表现为随机取值。
 fn normalize_switch_config(input: &Value) -> Value {
     let mut merged = default_switch_config();
-    for key in ["copy_sessions_by_default", "pin_current_account"] {
+    for key in [
+        "copy_sessions_by_default",
+        "share_sessions_by_default",
+        "pin_current_account",
+    ] {
         if let Some(value) = input.get(key).and_then(Value::as_bool) {
             merged[key] = json!(value);
         }

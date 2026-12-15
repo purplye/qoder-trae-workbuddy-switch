@@ -2666,6 +2666,10 @@ async fn api_switch(Json(body): Json<Value>) -> Response {
     // 报告里数量对不上，用户以为全复制了。明确 400 比「看起来成功」好得多。
     // 这也让本路由与 Tauri 侧对称 —— 那边是 `Option<Vec<String>>`，
     // serde 反序列化失败即整包报错（见 `src-tauri/src/commands.rs` 的 `copy_session_ids`）。
+    let share_sessions = body
+        .get("shareSessions")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let copy_ids: Vec<String> = match body.get("copySessionIds") {
         None | Some(Value::Null) => Vec::new(),
         Some(Value::Array(items)) => {
@@ -2706,7 +2710,7 @@ async fn api_switch(Json(body): Json<Value>) -> Response {
     });
 
     let result = tokio::task::spawn_blocking(move || {
-        switch::switch_account_cross_with_sync(
+        switch::switch_account_cross_with_sync_and_share(
             region,
             source_region,
             Some(&progress),
@@ -2714,6 +2718,7 @@ async fn api_switch(Json(body): Json<Value>) -> Response {
             restart,
             &copy_ids,
             &sync_selections,
+            share_sessions,
         )
     })
     .await;

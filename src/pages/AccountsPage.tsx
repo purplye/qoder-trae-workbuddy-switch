@@ -2863,6 +2863,7 @@ function RegionPanel({ region }: { region: Region }) {
         account={switchAccount}
         region={region}
         copySessionsByDefault={Boolean(switchConfig?.copy_sessions_by_default)}
+        shareSessionsByDefault={Boolean(switchConfig?.share_sessions_by_default)}
         onDone={() => {
           // 切换完成后必须同时刷新账号库与状态：账号库决定卡片内容，
           // `status.current` 决定「当前账号」标记；只刷账号库会让标记留在旧账号上。

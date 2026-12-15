@@ -13,6 +13,8 @@ use crate::modules::auth_file;
 use crate::modules::process::launch_workbuddy_for;
 use crate::modules::region::Region;
 use crate::modules::session;
+use crate::modules::session_link::{LOCK_BUSY_MESSAGE_PREFIX, LOCK_UNAVAILABLE_MESSAGE_PREFIX};
+use crate::modules::session_share;
 
 /// 切换进度回调（宿主注入，如 Tauri `app.emit` 或 HTTP 进度缓存）。
 pub type ProgressFn = Box<dyn Fn(&str) + Send + Sync>;
@@ -145,13 +147,10 @@ pub fn switch_account_for(
 /// 只有会话复制关心源版本 —— 记忆与连接器迁移走 `migrate_account_data_cross`，
 /// 由调用方单独传源 region（见 [`crate::modules::migrate`]）。
 ///
-/// ## 关于旧的 `share_sessions`「全体转移」参数（2026-09-28 移除）
+/// ## 关于 `share_sessions`「切号后清空会话归属」
 ///
-/// 该参数是 Python 版遗留的兼容位，Rust 版**从未实现**：原实现是「当它为真时，往**成功的**
-/// 报告里塞一个 `sessionShare: {error: …}`」。这比没有更坏 —— 调用方看到 `ok: true` 会以为
-/// 切换（含会话转移）都成功了。且经全仓核查，它**没有任何调用方**：前端 `api.ts` 只有类型声明、
-/// 无一处传值；无测试、无文档引用。⇒ 按「不保留死代码」整条移除，而非改成静默 no-op。
-/// 若日后确需「全体转移」，应按新需求重新设计，不要复活这个半成品。
+/// 需要时走 [`switch_account_cross_with_sync_and_share`] 并显式传 `true`；
+/// 本入口保持原语义（不共享会话）。共享实现见 `modules::session_share`。
 pub fn switch_account_cross(
     region: Region,
     source_region: Region,
@@ -180,6 +179,29 @@ pub fn switch_account_cross_with_sync(
     copy_session_ids: &[String],
     sync_selections: &[crate::modules::linked_workbuddy::SyncSelection],
 ) -> Result<Value, String> {
+    switch_account_cross_with_sync_and_share(
+        region,
+        source_region,
+        progress_fn,
+        account_id,
+        restart,
+        copy_session_ids,
+        sync_selections,
+        false,
+    )
+}
+
+/// 与 [`switch_account_cross_with_sync`] 相同，并支持可选的「切号后清空会话归属」。
+pub fn switch_account_cross_with_sync_and_share(
+    region: Region,
+    source_region: Region,
+    progress_fn: Option<&ProgressFn>,
+    account_id: &str,
+    restart: bool,
+    copy_session_ids: &[String],
+    sync_selections: &[crate::modules::linked_workbuddy::SyncSelection],
+    share_sessions: bool,
+) -> Result<Value, String> {
     if !restart && !sync_selections.is_empty() {
         return Err("已选关联会话同步，请启用自动重开 WorkBuddy".to_string());
     }
@@ -200,9 +222,11 @@ pub fn switch_account_cross_with_sync(
         );
     }
     let backup = auth_file::backup_auth_file_for(region);
+    let target_uid = account::get_str(&acc, "uid").unwrap_or_default();
 
     let mut copy_report: Option<Value> = None;
     let mut sync_report = None;
+    let mut share_report: Option<Value> = None;
     if restart {
         // ★ 切走之前先**回捕**客户端此刻的登录态（issue #246 step 4b）。
         //
@@ -259,6 +283,33 @@ pub fn switch_account_cross_with_sync(
             }
             sync_report = Some(report);
         }
+        if share_sessions {
+            progress("正在把会话归属清空（所有账号共享）…");
+            share_report = Some(
+                match session_share::share_sessions_for_switch(region, &target_uid) {
+                    Ok(report) => report,
+                    // 锁失败与复制/同步同口径：可能另有会话写入正在进行，不能继续写认证并启动。
+                    Err(error)
+                        if error.starts_with(LOCK_BUSY_MESSAGE_PREFIX)
+                            || error.starts_with(LOCK_UNAVAILABLE_MESSAGE_PREFIX) =>
+                    {
+                        return Err(format!(
+                            "无法独占会话操作（{error}），已暂停切换与启动 WorkBuddy；请稍后重试"
+                        ));
+                    }
+                    // 其它失败不阻断切换：契约与成功路径同形，错误挂在 errors 里。
+                    Err(error) => json!({
+                        "total": 0,
+                        "shared": 0,
+                        "skippedClaw": 0,
+                        "errors": [{ "error": error }],
+                    }),
+                },
+            );
+        }
+    } else if share_sessions {
+        // 共享同样需要客户端已关闭；restart=false 时显式拒绝，不静默丢弃。
+        share_report = Some(json!({ "error": "restart=false 时不执行会话共享" }));
     }
     progress("正在写入认证文件…");
     auth_file::write_account_to_auth_file_for(region, &acc)?;
@@ -282,6 +333,9 @@ pub fn switch_account_cross_with_sync(
     }
     if let Some(sync) = sync_report {
         result["sessionSync"] = sync;
+    }
+    if let Some(share) = share_report {
+        result["sessionShare"] = share;
     }
     Ok(result)
 }

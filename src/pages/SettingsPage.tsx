@@ -854,6 +854,21 @@ function SwitchBehaviorCard() {
         </SettingsFieldRow>
 
         <SettingsFieldRow
+          label={t("wbSettings.switch.shareSessionsLabel")}
+          description={t("wbSettings.switch.shareSessionsDesc")}
+          htmlFor="switch-share-sessions"
+          operational
+        >
+          <Switch
+            id="switch-share-sessions"
+            checked={config?.share_sessions_by_default ?? false}
+            disabled={saving || config === null}
+            onCheckedChange={(value) => void patch({ share_sessions_by_default: value })}
+            aria-label={t("wbSettings.switch.shareSessionsLabel")}
+          />
+        </SettingsFieldRow>
+
+        <SettingsFieldRow
           label={t("wbSettings.switch.pinCurrentLabel")}
           description={t("wbSettings.switch.pinCurrentDesc")}
           htmlFor="switch-pin-current"

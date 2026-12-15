@@ -1389,11 +1389,28 @@ export interface CopyResult {
   warning?: string;
 }
 
+export interface SessionShareReport {
+  error?: string;
+  total?: number;
+  shared?: number;
+  skippedClaw?: number;
+  backup?: string;
+  project?: {
+    projects?: number;
+    mergedProjects?: number;
+    mergedSpaces?: number;
+    sessionsMoved?: number;
+    skipped?: string;
+  };
+  errors?: { error: string }[];
+}
+
 export interface SwitchResult {
   ok: boolean;
   account: string;
   backup: string | null;
   sessionSync?: import("@/lib/switch-session-links").LinkedSwitchReport;
+  sessionShare?: SessionShareReport;
   sessionCopy?: {
     sourceUid: string;
     targetUid: string;
@@ -1483,6 +1500,8 @@ export interface TravelConfig {
 export interface SwitchConfig {
   /** 切换账号时默认勾选「复制会话」。默认 `false`（不改变既有切换语义）。 */
   copy_sessions_by_default: boolean;
+  /** 切换账号时默认清空会话归属（多账号共享同一份）。默认 `false`。 */
+  share_sessions_by_default: boolean;
   /** 把当前登录账号排到账号列表第一位。默认 `true`。 */
   pin_current_account: boolean;
 }

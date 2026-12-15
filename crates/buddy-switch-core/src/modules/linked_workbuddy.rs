@@ -506,19 +506,19 @@ fn list_sessions_for_user_at(paths: &SessionPaths, uid: &str) -> Value {
     let sql = match (has_custom, has_playground) {
         (true, true) => {
             "SELECT id, cwd, title, custom_title, updated_at, is_playground FROM sessions \
-             WHERE user_id = ?1 AND deleted_at IS NULL ORDER BY updated_at DESC"
+             WHERE (user_id = ?1 OR user_id = '' OR user_id IS NULL) AND deleted_at IS NULL ORDER BY updated_at DESC"
         }
         (true, false) => {
             "SELECT id, cwd, title, custom_title, updated_at, 0 FROM sessions \
-             WHERE user_id = ?1 AND deleted_at IS NULL ORDER BY updated_at DESC"
+             WHERE (user_id = ?1 OR user_id = '' OR user_id IS NULL) AND deleted_at IS NULL ORDER BY updated_at DESC"
         }
         (false, true) => {
             "SELECT id, cwd, title, NULL, updated_at, is_playground FROM sessions \
-             WHERE user_id = ?1 AND deleted_at IS NULL ORDER BY updated_at DESC"
+             WHERE (user_id = ?1 OR user_id = '' OR user_id IS NULL) AND deleted_at IS NULL ORDER BY updated_at DESC"
         }
         (false, false) => {
             "SELECT id, cwd, title, NULL, updated_at, 0 FROM sessions \
-             WHERE user_id = ?1 AND deleted_at IS NULL ORDER BY updated_at DESC"
+             WHERE (user_id = ?1 OR user_id = '' OR user_id IS NULL) AND deleted_at IS NULL ORDER BY updated_at DESC"
         }
     };
     let mut stmt = match conn.prepare(sql) {
@@ -722,7 +722,7 @@ fn read_source_session_row(
     uid: &str,
 ) -> Result<Option<Vec<(String, rusqlite::types::Value)>>, String> {
     let mut stmt = conn
-        .prepare("SELECT * FROM sessions WHERE id = ?1 AND user_id = ?2")
+        .prepare("SELECT * FROM sessions WHERE id = ?1 AND (user_id = ?2 OR user_id = '' OR user_id IS NULL)")
         .map_err(|e| e.to_string())?;
     let cols: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
     let mut rows = stmt
@@ -3502,7 +3502,7 @@ fn update_target_session_row(
         // 再跑一次本函数。前置值不匹配就不写——活跃态、未知值均被排除在外。
         Some(change) => tx.execute(
             "UPDATE sessions SET updated_at = ?1, status = ?2 \
-             WHERE id = ?3 AND user_id = ?4 AND deleted_at IS NULL \
+             WHERE id = ?3 AND (user_id = ?4 OR user_id = '') AND deleted_at IS NULL \
              AND (status = ?5 OR status = ?6)",
             rusqlite::params![
                 new_updated_at,
@@ -3515,7 +3515,7 @@ fn update_target_session_row(
         ),
         None => tx.execute(
             "UPDATE sessions SET updated_at = ?1 \
-             WHERE id = ?2 AND user_id = ?3 AND deleted_at IS NULL",
+             WHERE id = ?2 AND (user_id = ?3 OR user_id = '') AND deleted_at IS NULL",
             rusqlite::params![new_updated_at, target.session_id, target.uid],
         ),
     }

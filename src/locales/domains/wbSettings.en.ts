@@ -150,6 +150,8 @@ export const en = {
   "wbSettings.switch.saved": "Account switching settings saved",
   "wbSettings.switch.copySessionsLabel": "Copy sessions by default when switching",
   "wbSettings.switch.copySessionsDesc": "When enabled, switching accounts preselects \"Copy sessions\" and selects all sessions of the current account; you can still deselect them one by one in the dialog.",
+  "wbSettings.switch.shareSessionsLabel": "Clear session ownership by default when switching",
+  "wbSettings.switch.shareSessionsDesc": "When enabled, switching accounts turns on \"Clear session ownership\" by default so all accounts share the same sessions and projects; you can still turn it off in the dialog.",
   "wbSettings.switch.pinCurrentLabel": "Pin the current account to the top",
   "wbSettings.switch.pinCurrentDesc": "Sorts the signed-in account first in the account list; the rest stay sorted by credits priority, and the \"Recommended\" badge is unaffected.",
 
