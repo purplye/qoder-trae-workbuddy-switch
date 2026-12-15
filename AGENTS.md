@@ -1,36 +1,65 @@
+# Fork 核心规则（个人适配补丁）
+
+本仓库是 `NextAgentX/qoder-trae-workbuddy-switch` 的 fork，**上游持续更新**。所有个人适配都必须按「将来还能无痛拉取上游更新」来写，禁止把 fork 变成无法合并的硬编码分支。
+
+1. **上游优先，最小改动**
+   - 默认保持上游行为不变；个人适配只做不可回避的增量，不改名、不重排、不删除上游文件/接口/数据结构。
+   - 新能力优先做成可选开关（配置字段、命令参数、UI 选项），**默认值不改变上游语义**；不要直接改掉原有默认路径。
+   - 能复用上游已有的配置、抽象、状态文件、i18n 与程序位机制就不要另起一套；上游已原生支持的能力，立刻删掉对应补丁。
+
+2. **补丁必须可重放，不能只存在于工作区**
+   - 每项个人适配都要落成 `patches/NNNN-<主题>.patch`，一个补丁只做一件事；提交信息说明目的、基线与开关位置。
+   - 补丁要能相对上游基线用 `git apply -3` 重放，也要能随 `git fetch upstream && git rebase upstream/main` 直接重放/轻量解决冲突。
+   - 改完补丁后同步更新 `FORK.md` 的基线、补丁清单与升级步骤；不要依赖「提交历史里知道怎么改」这种隐式记忆。
+
+3. **不写死任何环境/个人事实**
+   - 不硬编码个人机器路径、账号 uid/id、token、密钥、端口、域名、模型清单、版本号、仓库名或日志信息。
+   - 仓库名从 `GITHUB_REPOSITORY` / git remote 等上游派生口径取，路径走 `home_dir()` 与既有配置目录，账号只从 `accounts.json` / 状态文件读取，文案走 i18n。
+   - 确实必须有默认值时，集中成单一常量并注释来源与覆盖方式；**不要在多处复制同一个硬编码值**。
+
+4. **优先扩展点，其次侵入上游核心**
+   - 先看上游是否已有配置、参数、adapter、hook 或可选分支；必须改核心流程时保持旧签名/旧字段兼容（新增可选参数、缺省走原逻辑），并同时覆盖桌面端、服务端 API、前端的完整链路（避免只改一处造成半残）。
+   - 不写「如果用户名/账号/仓库是某某才生效」的个人判断；行为由显式配置或真实状态决定（例如 CLI 未接入时不得凭默认索引伪造「当前账号」）。
+
+5. **拉取更新前的自律**
+   - 每次准备收尾前自检：`git fetch upstream` 后 `git rebase upstream/main` 是否有本补丁造成的必然冲突；补丁是否依赖了上游易变的内部细节（私有函数、文案、字段顺序）。
+   - 禁止为了保留个人改动去重写/覆盖上游提交；冲突解决后按语义重新生成补丁并验证构建。
+   - 构建期临时改动（如 `stamp-version` 的版本号、发布说明 version、本地签名配置）只允许临时存在，**不得提交入库**。
+
 <!-- TRELLIS:START -->
-# Trellis Instructions
+# Trellis 协作说明
 
-These instructions are for AI assistants working in this project.
+以下说明面向在本项目中工作的 AI 助手。
 
-This project is managed by Trellis. The working knowledge you need lives under `.trellis/`:
+本项目由 Trellis 管理，工作知识位于 `.trellis/`：
 
-- `.trellis/workflow.md` — development phases, when to create tasks, skill routing
-- `.trellis/spec/` — package- and layer-scoped coding guidelines (read before writing code in a given layer)
-- `.trellis/workspace/` — per-developer journals and session traces
-- `.trellis/tasks/` — active and archived tasks (PRDs, research, jsonl context)
+- `.trellis/workflow.md` —— 开发阶段、何时创建任务、技能路由
+- `.trellis/spec/` —— 按包与分层组织的编码规范（写某层代码前先读）
+- `.trellis/workspace/` —— 每位开发者的日志与会话轨迹
+- `.trellis/tasks/` —— 当前与归档任务（PRD、调研、jsonl 上下文）
 
-If a Trellis command is available on your platform (e.g. `/trellis:finish-work`, `/trellis:continue`), prefer it over manual steps. Not every platform exposes every command.
+如果你的平台提供 Trellis 命令（如 `/trellis:finish-work`、`/trellis:continue`），优先使用命令而不是手工步骤；并非所有平台都暴露这些命令。
 
-If you're using Codex or another agent-capable tool, additional project-scoped helpers may live in:
-- `.agents/skills/` — reusable Trellis skills
-- `.codex/agents/` — optional custom subagents
+如果你使用 Codex 或其他支持 Agent 的工具，项目级辅助内容还可能位于：
 
-Managed by Trellis. Edits outside this block are preserved; edits inside may be overwritten by a future `trellis update`.
+- `.agents/skills/` —— 可复用的 Trellis 技能
+- `.codex/agents/` —— 可选的自定义子 Agent
+
+由 Trellis 管理。本区块之外的编辑会被保留；本区块之内的编辑可能被未来的 `trellis update` 覆盖。
 
 <!-- TRELLIS:END -->
 
-## UI Component Policy
+## UI 组件规范
 
-- For frontend UI, prefer the project's existing shadcn components and compose them before writing custom interactive primitives.
-- If a required component is missing, add the matching shadcn/Radix component and wrap it under `src/components/ui/` so styling, accessibility, focus management, and behavior stay consistent.
-- Write a custom component only when shadcn components and their composition APIs cannot satisfy the requirement. Record the reason before doing so.
-- Custom UI must still reuse the project's Rhea theme tokens, spacing, radii, states, and accessibility conventions. Do not substitute native interactive shortcuts such as `details/summary` when an appropriate shadcn component exists.
+- 前端 UI 优先使用项目现有的 shadcn 组件并进行组合，再考虑编写自定义交互基础组件。
+- 缺少所需组件时，补充匹配的 shadcn/Radix 组件并封装在 `src/components/ui/` 下，确保样式、可访问性、焦点管理和行为一致。
+- 只有 shadcn 组件及其组合 API 无法满足需求时才写自定义组件，写之前先记录原因。
+- 自定义 UI 仍须复用项目的 Rhea 主题 token、间距、圆角、状态与可访问性约定。已有合适 shadcn 组件时，不得用 `details/summary` 等原生交互捷径替代。
 
-## Git Commit Language
+## Git 提交语言
 
-- Use Conventional Commit type prefixes such as `feat:`, `fix:`, and `docs:`.
-- Write the commit subject and body in Chinese by default. Use English only when the user explicitly requests it.
+- 使用 Conventional Commit 类型前缀，如 `feat:`、`fix:`、`docs:`。
+- 提交标题与正文默认用中文；只有用户明确要求时才用英文。
 
 ## 并行提交（同一工作树里还有别人的改动时）
 
