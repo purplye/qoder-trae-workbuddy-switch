@@ -8,7 +8,7 @@
 
 ## 本地改造
 
-把原 `forks/WorkBuddy Shift` 的「切号后清空会话归属（所有账号共享同一份）」补丁（路径 C）移植到 BuddySwitch：
+实现「切号后清空会话归属（所有账号共享同一份）」：
 
 - `crates/buddy-switch-core/src/modules/session_share.rs`
   - 切号前先备份整库到 `~/.buddy-switch/backups/session-share/<ms>`；
