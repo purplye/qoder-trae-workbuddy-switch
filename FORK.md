@@ -26,7 +26,7 @@
 
 1. `git fetch upstream && git rebase upstream/main`（`main` 上只保留本改造提交，冲突按 `session_share.rs` / `switch.rs` / 弹窗三处适配）。
 2. 若需从基线重放：`git apply -3 patches/0001-share-sessions-on-switch.patch`。
-3. 改完后重生成补丁：`git diff <上游基线>..HEAD -- crates src src-tauri > patches/0001-share-sessions-on-switch.patch`（排除 `patches/` 与 `FORK.md`）。
+3. 改完后按上面的文件范围分别重生成补丁（排除 `patches/` 与 `FORK.md`）。
 
 ## 本地构建（macOS）
 

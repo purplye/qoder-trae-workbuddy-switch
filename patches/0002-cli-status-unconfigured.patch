@@ -1,0 +1,84 @@
+diff --git a/crates/buddy-switch-core/src/modules/codebuddy_cli.rs b/crates/buddy-switch-core/src/modules/codebuddy_cli.rs
+index 310b8c7..53c33fd 100644
+--- a/crates/buddy-switch-core/src/modules/codebuddy_cli.rs
++++ b/crates/buddy-switch-core/src/modules/codebuddy_cli.rs
+@@ -939,6 +939,23 @@ pub fn sync_windows_env_for_account(
+     Ok(true)
+ }
+ 
++/// CLI 真正接入并可用时才报告当前账号。
++///
++/// `state_account_index` 在 state 文件缺失时会回退到索引 0（helper 的默认选号），
++/// 这只在 helper 已配置、CLI 真会调用它时成立。未接入 / 待迁移时把 active 置空，
++/// 否则 UI 会把账号库第一个账号误标成 CLI 当前账号。
++fn status_active_account(
++    configured: bool,
++    migration_required: bool,
++    state: &Value,
++    accounts: &[Value],
++) -> Option<(usize, String)> {
++    if !configured || migration_required {
++        return None;
++    }
++    state_account_index(state, accounts)
++}
++
+ /// 返回脱敏的 CLI 轮换状态，不返回 token 或 helper 内容。
+ pub fn status() -> Value {
+     let accounts = account::load_accounts();
+@@ -947,12 +964,6 @@ pub fn status() -> Value {
+     let env_token = settings_env_token(&settings);
+     let env_configured = env_token.is_some();
+     let environment_override = cfg!(windows) && process_env_token_present();
+-    let active = if cfg!(windows) {
+-        env_token.and_then(|token| account_index_by_token(&accounts, token))
+-    } else {
+-        state_account_index(&state, &accounts)
+-    };
+-    let expected_active = state_account_index(&state, &accounts);
+     let configured = if cfg!(windows) {
+         env_configured && !environment_override
+     } else {
+@@ -963,6 +974,14 @@ pub fn status() -> Value {
+     } else {
+         helper_migration_required()
+     };
++    let expected_active = state_account_index(&state, &accounts);
++    let active = if !configured || migration_required {
++        None
++    } else if cfg!(windows) {
++        env_token.and_then(|token| account_index_by_token(&accounts, token))
++    } else {
++        status_active_account(configured, migration_required, &state, &accounts)
++    };
+     json!({
+         "configured": configured,
+         "authMode": if cfg!(windows) { "settings-env" } else { "api-key-helper" },
+@@ -1280,6 +1299,27 @@ mod tests {
+         assert_eq!(state_account_index(&json!({"active": 0}), &[]), None);
+     }
+ 
++    #[test]
++    fn unconfigured_cli_has_no_active_account_even_without_state_file() {
++        let accounts = vec![
++            json!({"id": "a1", "uid": "u1"}),
++            json!({"id": "a2", "uid": "u2"}),
++        ];
++        let empty_state = json!({});
++        assert_eq!(
++            status_active_account(false, false, &empty_state, &accounts),
++            None
++        );
++        assert_eq!(
++            status_active_account(true, true, &empty_state, &accounts),
++            None
++        );
++        assert_eq!(
++            status_active_account(true, false, &empty_state, &accounts),
++            Some((0, "a1".to_string()))
++        );
++    }
++
+     #[test]
+     fn settings_env_token_preserves_helper_and_other_env_values() {
+         let mut settings = json!({
